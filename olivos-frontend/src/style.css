@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/* ============================================================
+   SISTEMA DE DISEÑO — Registro de Olivos
+   Paleta SaaS limpia · verde oliva como acento
+   ============================================================ */
+
+@theme {
+  /* ── Verde oliva: acento principal ──────────────────────────── */
+  --color-primary:        #4a6835;
+  --color-primary-dark:   #355228;
+  --color-primary-light:  #f0f7eb;
+  --color-primary-muted:  #6fa849;
+
+  /* ── Superficies limpias ─────────────────────────────────────── */
+  --color-surface:        #ffffff;
+  --color-surface-subtle: #eef0f3;
+  --color-surface-raised: #ffffff;
+
+  /* ── Bordes neutros ──────────────────────────────────────────── */
+  --color-border:         #e5e7eb;
+  --color-border-strong:  #d1d5db;
+
+  /* ── Texto: contraste fuerte ─────────────────────────────────── */
+  --color-ink:            #111827;
+  --color-ink-muted:      #6b7280;
+  --color-ink-subtle:     #9ca3af;
+
+  /* ── Estado ──────────────────────────────────────────────────── */
+  --color-danger:         #dc2626;
+  --color-danger-light:   #fef2f2;
+
+  /* ── Acento terracota ────────────────────────────────────────── */
+  --color-accent:         #b45309;
+  --color-accent-light:   #fef3c7;
+
+  /* ── Tipografía ──────────────────────────────────────────────── */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* ── Radios ──────────────────────────────────────────────────── */
+  --radius-card:  12px;
+  --radius-btn:   8px;
+  --radius-input: 8px;
+  --radius-badge: 999px;
+
+  /* ── Sombras limpias ─────────────────────────────────────────── */
+  --shadow-card:       0 2px 10px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.06);
+  --shadow-card-hover: 0 4px 12px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.05);
+  --shadow-modal:      0 20px 50px rgba(0,0,0,0.16), 0 4px 16px rgba(0,0,0,0.07);
+  --shadow-btn:        0 1px 2px rgba(0,0,0,0.07);
+}
+
+/* ── Reset mínimo ────────────────────────────────────────────── */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+/* ── Base global ─────────────────────────────────────────────── */
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--color-ink);
+  background: var(--color-surface-subtle);
+}
+
+/* ── Inputs: comportamiento focus unificado ──────────────────── */
+@layer base {
+  input, select, textarea {
+    border-radius: var(--radius-input);
+    border-color: var(--color-border-strong);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-light);
+  }
+  input::placeholder, textarea::placeholder {
+    color: var(--color-ink-subtle);
+  }
+}
+
+/* ── Inputs de fecha/hora: fix iOS ──────────────────────────── */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+/* ── Transición de páginas: slide ───────────────────────────── */
+.page-fade-enter-active { transition: opacity 0.14s ease, transform 0.14s ease; }
+.page-fade-leave-active { transition: opacity 0.10s ease, transform 0.10s ease; }
+.page-fade-enter-from   { opacity: 0; transform: translateX(10px); }
+.page-fade-leave-to     { opacity: 0; transform: translateX(-10px); }
+
+/* ── Scrollbar sutil ─────────────────────────────────────────── */
+::-webkit-scrollbar          { width: 4px; height: 4px; }
+::-webkit-scrollbar-track    { background: transparent; }
+::-webkit-scrollbar-thumb    { background: var(--color-border-strong); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-ink-subtle); }
+
+/* ── Shimmer skeleton ────────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-subtle) 25%,
+    var(--color-border)         50%,
+    var(--color-surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* ── Stagger entrance animation ──────────────────────────────── */
+@keyframes staggerIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+.stagger-enter-active {
+  animation: staggerIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+.stagger-leave-active { display: none; }
+.stagger-item {
+  animation: staggerIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+/* ── Barra de acción (slide-up) ─────────────────────────────── */
+.action-bar-enter-active { transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease; }
+.action-bar-leave-active { transition: transform 0.16s ease-in, opacity 0.14s ease; }
+.action-bar-enter-from,
+.action-bar-leave-to     { transform: translateY(100%); opacity: 0; }
+
+/* ── Spring microinteraction ─────────────────────────────────── */
+.btn-spring {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 150ms ease;
+}
+.btn-spring:hover  { transform: scale(1.04); }
+.btn-spring:active { transform: scale(0.93); }

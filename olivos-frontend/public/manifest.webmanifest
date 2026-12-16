@@ -1,0 +1,20 @@
+{
+  "name": "Registro de Olivos",
+  "short_name": "Olivos",
+  "description": "Gestión de finca olivarera: parcelas, tratamientos y producción.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#233318",
+  "theme_color": "#355228",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.log
+node_modules/
+vendor/
+dist/
+bootstrap/cache/*.php
+.claude/
+
+# Despliegue y notas del servidor: nunca en el repositorio
+/server-config/
+/DEPLOY.md
