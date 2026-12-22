@@ -23,6 +23,8 @@ class User extends Authenticatable
         'email',
         'password',
         'hora_recordatorios',
+        'avisos_correo',
+        'correo_dias_antes',
     ];
 
     /**
@@ -45,6 +47,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'avisos_correo' => 'boolean',
+            'correo_dias_antes' => 'integer',
         ];
     }
 }

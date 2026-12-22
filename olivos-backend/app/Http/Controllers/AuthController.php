@@ -69,6 +69,8 @@ class AuthController extends Controller
             'name'               => ['required', 'string', 'max:100'],
             'email'              => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'hora_recordatorios' => ['sometimes', 'date_format:H:i'],
+            'avisos_correo'      => ['sometimes', 'boolean'],
+            'correo_dias_antes'  => ['sometimes', 'integer', 'between:0,30'],
         ]);
 
         $user->update($data);

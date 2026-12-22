@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class PushSubscription extends Model
 {
-    protected $fillable = ['endpoint', 'public_key', 'auth_token', 'user_agent'];
+    protected $fillable = ['user_id', 'endpoint', 'public_key', 'auth_token', 'user_agent'];
 }

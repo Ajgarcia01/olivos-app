@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authService } from '@/services/authService'
-import type { AuthUser } from '@/types/auth'
+import type { AuthUser, PreferenciasAviso } from '@/types/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   const user        = ref<AuthUser | null>(null)
@@ -35,8 +35,8 @@ export const useAuthStore = defineStore('auth', () => {
     initialized.value = false
   }
 
-  async function updateProfile(name: string, email: string, hora_recordatorios?: string): Promise<void> {
-    user.value = await authService.updateProfile(name, email, hora_recordatorios)
+  async function updateProfile(name: string, email: string, avisos?: PreferenciasAviso): Promise<void> {
+    user.value = await authService.updateProfile(name, email, avisos)
   }
 
   return {

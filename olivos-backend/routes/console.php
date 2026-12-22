@@ -11,4 +11,4 @@ Artisan::command('inspire', function () {
 // La hora exacta la decide el usuario (User::hora_recordatorios); el comando
 // comprueba en cada ejecución si toca enviar, así que basta con correr a
 // menudo — no dailyAt(), que quedaría fijo en el código.
-Schedule::command('app:enviar-recordatorios')->everyFifteenMinutes();
+Schedule::command('app:enviar-recordatorios')->everyFiveMinutes();

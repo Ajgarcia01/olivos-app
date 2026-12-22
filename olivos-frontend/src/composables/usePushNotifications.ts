@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import api from '@/services/api'
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
@@ -7,6 +8,18 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/')
   const raw = atob(b64)
   return new Uint8Array([...raw].map(c => c.charCodeAt(0)))
+}
+
+// null = aún sin comprobar; compartido para que todas las pantallas coincidan
+const activo = ref<boolean | null>(null)
+
+async function registrar(sub: PushSubscription): Promise<void> {
+  const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+  await api.post('/push-subscriptions', {
+    endpoint:   json.endpoint,
+    public_key: json.keys.p256dh,
+    auth_token: json.keys.auth,
+  })
 }
 
 export function usePushNotifications() {
@@ -48,13 +61,8 @@ export function usePushNotifications() {
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       })
 
-      const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
-      await api.post('/push-subscriptions', {
-        endpoint:   json.endpoint,
-        public_key: json.keys.p256dh,
-        auth_token: json.keys.auth,
-      })
-
+      await registrar(sub)
+      activo.value = true
       return 'ok'
     } catch (err) {
       console.error('[Push] Error al suscribirse:', err)
@@ -68,10 +76,31 @@ export function usePushNotifications() {
     try {
       await api.delete('/push-subscriptions', { data: { endpoint: existing.endpoint } })
       await existing.unsubscribe()
+      activo.value = false
     } catch (err) {
       console.error('[Push] Error al desuscribirse:', err)
     }
   }
 
-  return { isSupported, getPermission, getSubscription, subscribe, unsubscribe }
+  /**
+   * Comprueba si este dispositivo ya está suscrito y lo vuelve a registrar en
+   * el servidor, por si un intento anterior se quedó solo en el navegador.
+   */
+  async function sincronizar(): Promise<void> {
+    if (!isSupported) return
+    const sub = Notification.permission === 'granted' ? await getSubscription() : null
+    if (!sub) {
+      activo.value = false
+      return
+    }
+    try {
+      await registrar(sub)
+      activo.value = true
+    } catch (err) {
+      console.error('[Push] No se pudo registrar la suscripción:', err)
+      activo.value = false
+    }
+  }
+
+  return { activo, isSupported, getPermission, getSubscription, subscribe, unsubscribe, sincronizar }
 }
