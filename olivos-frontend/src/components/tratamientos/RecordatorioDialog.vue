@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
+import { fechaIso } from '@/utils/fecha'
 
 const props = defineProps<{
   tipo?: string | null
@@ -26,13 +27,13 @@ const sinAvisos = computed(() =>
 function defaultFecha(): string {
   const d = new Date()
   d.setDate(d.getDate() + 7)
-  return d.toISOString().slice(0, 10)
+  return fechaIso(d)
 }
 
 const fecha      = ref(props.fechaActual ?? defaultFecha())
 const pushLoading = ref(false)
 
-const hoy = new Date().toISOString().slice(0, 10)
+const hoy = fechaIso()
 
 const fechaLabel = computed(() => {
   const [y, m, d] = fecha.value.split('-')
@@ -110,8 +111,8 @@ async function activarPush() {
 
         <!-- Botones -->
         <div class="space-y-3">
-          <button type="button"
-                  class="w-full h-12 flex items-center justify-center gap-2
+          <button type="button" :disabled="!fecha"
+                  class="disabled:opacity-50 w-full h-12 flex items-center justify-center gap-2
                          text-sm font-semibold text-white rounded-[var(--radius-btn)]
                          active:scale-[0.98] transition-transform"
                   style="background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-primary) 100%);

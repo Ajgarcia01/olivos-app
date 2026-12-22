@@ -27,7 +27,7 @@ class TratamientoController extends Controller
 
     public function store(StoreTratamientoRequest $request): TratamientoResource
     {
-        return new TratamientoResource($this->service->create($request->validated()));
+        return new TratamientoResource($this->service->create($request->validated())->load('parcela'));
     }
 
     public function show(Tratamiento $tratamiento): TratamientoResource
@@ -37,7 +37,7 @@ class TratamientoController extends Controller
 
     public function update(UpdateTratamientoRequest $request, Tratamiento $tratamiento): TratamientoResource
     {
-        return new TratamientoResource($this->service->update($tratamiento, $request->validated()));
+        return new TratamientoResource($this->service->update($tratamiento, $request->validated())->load('parcela'));
     }
 
     public function destroy(Tratamiento $tratamiento): JsonResponse

@@ -19,7 +19,7 @@ class StoreTratamientoRequest extends FormRequest
             'productos.*.dosis'      => ['nullable', 'string', 'max:100'],
             'productos.*.producto_id'=> ['nullable', 'integer', 'exists:productos,id'],
             'fecha'                  => ['required', 'date'],
-            'coste'                  => ['nullable', 'numeric', 'min:0'],
+            'coste'                  => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
             'notas'                  => ['nullable', 'string'],
             'responsable'            => ['nullable', 'string', 'max:100'],
             'tiempo_dedicado'        => ['nullable', 'numeric', 'min:0'],

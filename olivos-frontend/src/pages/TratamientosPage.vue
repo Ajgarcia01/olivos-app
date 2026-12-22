@@ -12,6 +12,7 @@ import QuickTratamientoSheet        from '@/components/tratamientos/QuickTratami
 import TipoFilterModal              from '@/components/tratamientos/TipoFilterModal.vue'
 import type { Tratamiento, TratamientoForm } from '@/types/tratamiento'
 import { useToast }                 from '@/composables/useToast'
+import { fechaIso } from '@/utils/fecha'
 import { useTipoTratamientoMeta, hexToRgba } from '@/composables/useTipoTratamientoMeta'
 
 const { show: toast } = useToast()
@@ -169,8 +170,8 @@ async function handleDelete(id: number) {
     fecha: t.fecha, coste: t.coste != null ? Number(t.coste) : null,
     notas: t.notas, responsable: t.responsable,
     tiempo_dedicado: t.tiempo_dedicado,
-    recordatorio_activo: false, frecuencia: null,
-    proxima_fecha: null, avisar_dia_antes: true,
+    recordatorio_activo: t.recordatorio_activo, frecuencia: t.frecuencia,
+    proxima_fecha: t.proxima_fecha, avisar_dia_antes: t.avisar_dia_antes,
   }
   await tratamientosStore.remove(id)
   toast('Tratamiento eliminado', 'success', 5000, {
@@ -204,7 +205,7 @@ interface CalDay { date: string; day: number; current: boolean; today: boolean; 
 const calDays = computed((): CalDay[] => {
   const y   = calYear.value
   const m   = calMonth.value
-  const hoy = new Date().toISOString().slice(0, 10)
+  const hoy = fechaIso()
   const firstDow    = new Date(y, m, 1).getDay()
   const startOffset = firstDow === 0 ? 6 : firstDow - 1
   const daysInMonth = new Date(y, m + 1, 0).getDate()
@@ -212,7 +213,7 @@ const calDays = computed((): CalDay[] => {
 
   for (let i = startOffset; i > 0; i--) {
     const d    = new Date(y, m, 1 - i)
-    const date = d.toISOString().slice(0, 10)
+    const date = fechaIso(d)
     days.push({ date, day: d.getDate(), current: false, today: date === hoy, items: tratamientosByFecha.value.get(date) ?? [] })
   }
   for (let d = 1; d <= daysInMonth; d++) {
@@ -222,7 +223,7 @@ const calDays = computed((): CalDay[] => {
   let next = 1
   while (days.length < 42) {
     const d    = new Date(y, m + 1, next++)
-    const date = d.toISOString().slice(0, 10)
+    const date = fechaIso(d)
     days.push({ date, day: d.getDate(), current: false, today: date === hoy, items: tratamientosByFecha.value.get(date) ?? [] })
   }
   return days
@@ -238,7 +239,7 @@ function nextMonth() {
 }
 function goToday() {
   calYear.value = new Date().getFullYear(); calMonth.value = new Date().getMonth()
-  selectedDate.value = new Date().toISOString().slice(0, 10)
+  selectedDate.value = fechaIso()
 }
 function toggleDate(date: string) { selectedDate.value = selectedDate.value === date ? null : date }
 

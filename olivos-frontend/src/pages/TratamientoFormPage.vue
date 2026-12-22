@@ -11,6 +11,7 @@ import type { TratamientoForm } from '@/types/tratamiento'
 import type { Producto as ProductoCatalogo } from '@/types/producto'
 import { usePageHeader }        from '@/composables/usePageHeader'
 import { useToast }             from '@/composables/useToast'
+import { fechaIso } from '@/utils/fecha'
 import { useHaptic }            from '@/composables/useHaptic'
 import { useTipoTratamientoMeta, esTipoFijo, hexToRgba } from '@/composables/useTipoTratamientoMeta'
 import RecordatorioDialog       from '@/components/tratamientos/RecordatorioDialog.vue'
@@ -59,7 +60,7 @@ const form = reactive<TratamientoForm>({
   parcela_id:          null,
   tipo:                null,
   productos:           [],
-  fecha:               new Date().toISOString().slice(0, 10),
+  fecha:               fechaIso(),
   coste:               null,
   notas:               null,
   responsable:         null,
@@ -120,8 +121,12 @@ async function guardarNuevoTipo(nombreEscrito: string) {
 }
 
 async function eliminarTipoCustom(id: number, nombre: string) {
-  if (form.tipo === nombre) form.tipo = null
-  await tiposStore.remove(id)
+  try {
+    await tiposStore.remove(id)
+    if (form.tipo === nombre) form.tipo = null
+  } catch {
+    // El aviso lo muestra el interceptor de api.ts
+  }
 }
 
 // ── Responsable: seleccionable del catálogo, con opción de añadir uno nuevo ──
@@ -188,7 +193,7 @@ onMounted(async () => {
       form.parcela_id      = t.parcela_id
       form.tipo            = t.tipo ?? null
       form.productos       = t.productos?.length ? t.productos.map(p => ({ ...p })) : []
-      form.fecha           = new Date().toISOString().slice(0, 10)
+      form.fecha           = fechaIso()
       form.coste           = t.coste != null ? Number(t.coste) : null
       form.notas           = t.notas
       form.responsable     = t.responsable

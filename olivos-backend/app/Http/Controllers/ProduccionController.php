@@ -27,7 +27,7 @@ class ProduccionController extends Controller
 
     public function store(StoreProduccionRequest $request): ProduccionResource
     {
-        return new ProduccionResource($this->service->create($request->validated()));
+        return new ProduccionResource($this->service->create($request->validated())->load('parcela'));
     }
 
     public function show(Produccion $produccion): ProduccionResource
@@ -37,7 +37,7 @@ class ProduccionController extends Controller
 
     public function update(UpdateProduccionRequest $request, Produccion $produccion): ProduccionResource
     {
-        return new ProduccionResource($this->service->update($produccion, $request->validated()));
+        return new ProduccionResource($this->service->update($produccion, $request->validated())->load('parcela'));
     }
 
     public function destroy(Produccion $produccion): JsonResponse

@@ -5,6 +5,7 @@ import { useTratamientosStore }     from '@/stores/tratamientos'
 import { useParcelasStore }         from '@/stores/parcelas'
 import { useTiposTratamientoStore } from '@/stores/tiposTratamiento'
 import { useToast }                 from '@/composables/useToast'
+import { fechaIso } from '@/utils/fecha'
 import { useHaptic }                from '@/composables/useHaptic'
 import { useTipoTratamientoMeta, hexToRgba } from '@/composables/useTipoTratamientoMeta'
 
@@ -21,7 +22,7 @@ const { meta: tipoMeta } = useTipoTratamientoMeta()
 const saving    = ref(false)
 const parcelaId = ref<number | null>(null)
 const tipo      = ref<string | null>(null)
-const fecha     = ref(new Date().toISOString().slice(0, 10))
+const fecha     = ref(fechaIso())
 
 onMounted(() => {
   tiposStore.fetchAll()
