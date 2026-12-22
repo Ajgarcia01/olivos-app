@@ -27,6 +27,10 @@ class StoreTratamientoRequest extends FormRequest
             'frecuencia'             => ['nullable', 'string', Rule::in(['semanal', 'quincenal', 'mensual', 'trimestral', 'anual'])],
             'proxima_fecha'          => ['nullable', 'date'],
             'avisar_dia_antes'       => ['boolean'],
+            // Para recuperar un tratamiento borrado de una serie
+            'recurrente_id'          => ['nullable', 'integer',
+                Rule::exists('recurrentes', 'id')->where('parcela_id', $this->integer('parcela_id'))],
+            'fecha_prevista'         => ['nullable', 'date'],
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Recurrente;
 use App\Models\TipoTratamiento;
 use App\Models\Tratamiento;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,7 +32,8 @@ class TipoTratamientoService
             ]);
         }
 
-        if (Tratamiento::where('tipo', $tipoTratamiento->nombre)->exists()) {
+        if (Tratamiento::where('tipo', $tipoTratamiento->nombre)->exists()
+            || Recurrente::where('plantilla->tipo', $tipoTratamiento->nombre)->exists()) {
             throw ValidationException::withMessages([
                 'nombre' => ['Hay tratamientos con este tipo; no se puede eliminar.'],
             ]);

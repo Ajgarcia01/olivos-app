@@ -16,7 +16,10 @@ class RecordatorioService
     private const PUSH = 'push';
     private const CORREO = 'correo';
 
-    public function __construct(private PushNotifier $push) {}
+    public function __construct(
+        private PushNotifier $push,
+        private AvisosRecurrentes $recurrentes,
+    ) {}
 
     /**
      * Envía los avisos pendientes a cada usuario, a su hora. Solo cuentan los
@@ -39,10 +42,12 @@ class RecordatorioService
 
             if ($this->push->disponiblePara($usuario)) {
                 $enviados[self::PUSH] += $this->avisarPorPush($usuario, $ahora);
+                $enviados[self::PUSH] += $this->recurrentes->porPush($usuario);
             }
 
             if ($usuario->avisos_correo) {
                 $enviados[self::CORREO] += $this->avisarPorCorreo($usuario, $ahora);
+                $enviados[self::CORREO] += $this->recurrentes->porCorreo($usuario);
             }
         }
 

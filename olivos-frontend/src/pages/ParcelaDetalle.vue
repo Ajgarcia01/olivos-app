@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { parcelaService } from '@/services/parcelaService'
 import { resumenService } from '@/services/resumenService'
 import AppButton  from '@/components/ui/AppButton.vue'
+import ErrorCarga from '@/components/ui/ErrorCarga.vue'
 import ParcelaMap from '@/components/parcelas/ParcelaMap.vue'
 import type { Parcela } from '@/types/parcela'
 
@@ -13,17 +14,28 @@ const router = useRouter()
 const parcela      = ref<Parcela | null>(null)
 const horasInvertidas = ref<number | null>(null)
 const loading = ref(true)
+const fallo   = ref(false)
 
-onMounted(async () => {
+async function cargar() {
   const id = Number(route.params['id'])
-  const [resParcela, resResumen] = await Promise.all([
-    parcelaService.getOne(id),
-    resumenService.porParcela(id),
-  ])
-  parcela.value         = resParcela.data
-  horasInvertidas.value = resResumen.total_horas_dedicadas
-  loading.value = false
-})
+  loading.value = true
+  fallo.value   = false
+  try {
+    const [resParcela, resResumen] = await Promise.all([
+      parcelaService.getOne(id),
+      resumenService.porParcela(id),
+    ])
+    parcela.value         = resParcela.data
+    horasInvertidas.value = resResumen.total_horas_dedicadas
+  } catch (error: any) {
+    // Un 404 es "no encontrada"; el resto se puede reintentar
+    fallo.value = error?.response?.status !== 404
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(cargar)
 
 const hasUbicacion = computed(() =>
   parcela.value?.latitud != null && parcela.value?.longitud != null
@@ -91,6 +103,8 @@ function irAEditar() {
       </div>
     </div>
 
+    <ErrorCarga v-else-if="fallo" @reintentar="cargar" />
+
     <!-- ── Sin resultado ──────────────────────────────────────────────── -->
     <div
       v-else-if="!parcela"
@@ -136,6 +150,20 @@ function irAEditar() {
           Editar parcela
         </AppButton>
       </div>
+
+      <button
+        type="button"
+        class="w-full flex items-center justify-between gap-3 mb-5 px-4 py-3 text-left
+               bg-surface border border-border rounded-[var(--radius-card)] hover:border-primary/40"
+        style="box-shadow: var(--shadow-card);"
+        @click="router.push({ name: 'parcela-historial', params: { id: parcela.id } })"
+      >
+        <span>
+          <span class="block text-sm font-semibold text-ink">Historial de tratamientos</span>
+          <span class="block text-xs text-ink-subtle">Todo lo que se ha hecho, en una línea temporal</span>
+        </span>
+        <span class="text-primary text-lg">→</span>
+      </button>
 
       <!-- Grid: 1 columna en móvil, 2 en desktop -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProduccionStore } from '@/stores/produccion'
@@ -89,28 +90,12 @@ async function handleDelete(id: number) {
     <!-- ── Filtros + Total KG ──────────────────────────────────────── -->
     <div class="flex flex-col sm:flex-row gap-2 mb-5">
       <!-- Filtro campaña -->
-      <select
-        v-model="filtroCampana"
-        class="w-full sm:w-auto border border-border rounded-[var(--radius-input)] px-3 py-2
-               text-sm text-ink bg-surface
-               focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
-               transition-colors"
-      >
-        <option value="">Todas las campañas</option>
-        <option v-for="c in campanas" :key="c" :value="c">{{ c }}</option>
-      </select>
+      <AppSelect v-model="filtroCampana" label="Campaña" class="w-full sm:w-52"
+        :options="[{ value: '', label: 'Todas las campañas' }, ...campanas.map(c => ({ value: c, label: String(c) }))]" />
 
       <!-- Filtro parcela -->
-      <select
-        v-model="filtroParcela"
-        class="w-full sm:w-auto border border-border rounded-[var(--radius-input)] px-3 py-2
-               text-sm text-ink bg-surface
-               focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
-               transition-colors"
-      >
-        <option value="">Todas las parcelas</option>
-        <option v-for="p in parcelasStore.parcelas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-      </select>
+      <AppSelect v-model="filtroParcela" label="Parcela" class="w-full sm:w-52"
+        :options="[{ value: '', label: 'Todas las parcelas' }, ...parcelasStore.parcelas.map(p => ({ value: p.id, label: p.nombre }))]" />
 
       <!-- Total KG -->
       <div

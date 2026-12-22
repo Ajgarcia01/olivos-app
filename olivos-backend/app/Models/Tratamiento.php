@@ -20,6 +20,8 @@ class Tratamiento extends Model
         'frecuencia',
         'proxima_fecha',
         'avisar_dia_antes',
+        'recurrente_id',
+        'fecha_prevista',
     ];
 
     protected $casts = [
@@ -30,6 +32,7 @@ class Tratamiento extends Model
         'recordatorio_activo'  => 'boolean',
         'proxima_fecha'        => 'date',
         'avisar_dia_antes'     => 'boolean',
+        'fecha_prevista'       => 'date',
     ];
 
     public function parcela(): BelongsTo

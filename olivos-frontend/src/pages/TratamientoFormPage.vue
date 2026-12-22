@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTratamientosStore }     from '@/stores/tratamientos'
@@ -6,15 +7,16 @@ import { useParcelasStore }         from '@/stores/parcelas'
 import { useProductosStore }        from '@/stores/productos'
 import { useTiposTratamientoStore } from '@/stores/tiposTratamiento'
 import { useResponsablesStore }     from '@/stores/responsables'
+import { useRecurrentesStore }      from '@/stores/recurrentes'
 import { tratamientoService }   from '@/services/tratamientoService'
-import type { TratamientoForm } from '@/types/tratamiento'
+import type { Tratamiento, TratamientoForm } from '@/types/tratamiento'
 import type { Producto as ProductoCatalogo } from '@/types/producto'
 import { usePageHeader }        from '@/composables/usePageHeader'
 import { useToast }             from '@/composables/useToast'
 import { fechaIso } from '@/utils/fecha'
 import { useHaptic }            from '@/composables/useHaptic'
 import { useTipoTratamientoMeta, esTipoFijo, hexToRgba } from '@/composables/useTipoTratamientoMeta'
-import RecordatorioDialog       from '@/components/tratamientos/RecordatorioDialog.vue'
+import SugerirRecurrente        from '@/components/tratamientos/SugerirRecurrente.vue'
 import ProductoPickerModal      from '@/components/tratamientos/ProductoPickerModal.vue'
 import PromptModal              from '@/components/ui/PromptModal.vue'
 
@@ -28,33 +30,37 @@ const parcelasStore       = useParcelasStore()
 const productosStore      = useProductosStore()
 const tiposStore          = useTiposTratamientoStore()
 const responsablesStore   = useResponsablesStore()
+const recurrentesStore    = useRecurrentesStore()
+
+// Los recurrentes tienen su propia alta con el mismo formulario
+const esRecurrente = computed(() => route.name === 'recurrente-nuevo')
+const cadaDias     = ref(20)
 const { meta: tipoMeta } = useTipoTratamientoMeta()
 
 const isEditing  = computed(() => !!route.params['id'])
 const isCloning  = computed(() => !isEditing.value && !!route.query['clonar'])
 const pageTitle  = computed(() => {
+  if (route.name === 'recurrente-nuevo') return 'Nuevo recurrente'
   if (isEditing.value) return 'Editar tratamiento'
   if (isCloning.value) return 'Duplicar tratamiento'
   return 'Nuevo tratamiento'
 })
-const loading   = ref(false)
+// Empieza cargando al editar o copiar, para no enseñar antes el formulario vacío
+const loading   = ref(!!route.params['id'] || !!route.query['clonar'])
 const saving    = ref(false)
 const tipoError = ref(false)
 const showNotas = ref(false)
 
-const errors = reactive<{ parcela_id: string; fecha: string }>({
+const errors = reactive({
+  cada_dias:  '',
   parcela_id: '',
   fecha:      '',
 })
 
 const { setHeader, setSaving, clearHeader } = usePageHeader()
 
-// Post-save reminder dialog
-const showRecordatorioDialog = ref(false)
-const savedId                = ref<number | null>(null)
-const savedTipo              = ref<string | null>(null)
-const savedFechaAviso        = ref<string | null>(null)
-const teniaRecordatorio      = ref(false)
+// Sugerencia al guardar un tratamiento nuevo: se pregunta una sola vez
+const sugerirPara     = ref<Tratamiento | null>(null)
 
 const form = reactive<TratamientoForm>({
   parcela_id:          null,
@@ -143,11 +149,8 @@ const responsableOpciones = computed(() => {
   return responsablesStore.responsables
 })
 
-function onResponsableChange(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const valor  = select.value
+function onResponsableChange(valor: string) {
   if (valor === '__nuevo__') {
-    select.value = form.responsable ?? ''
     showAddResponsable.value = true
     return
   }
@@ -172,7 +175,7 @@ onMounted(async () => {
   setHeader({
     title:  pageTitle.value,
     saving: false,
-    onBack: () => router.push({ name: 'tratamientos' }),
+    onBack: () => router.push({ name: 'tratamientos', query: esRecurrente.value ? { tab: 'recurrentes' } : {} }),
     onSave: handleSubmit,
   })
 
@@ -220,8 +223,6 @@ onMounted(async () => {
     form.notas           = t.notas
     form.responsable     = t.responsable
     form.tiempo_dedicado = t.tiempo_dedicado
-    savedFechaAviso.value   = t.proxima_fecha ?? null
-    teniaRecordatorio.value = t.recordatorio_activo
     if (t.notas) showNotas.value = true
   } finally {
     loading.value = false
@@ -238,7 +239,9 @@ function validate(): boolean {
   errors.parcela_id = form.parcela_id ? '' : 'Selecciona una parcela.'
   errors.fecha      = form.fecha ? '' : 'Indica la fecha.'
   tipoError.value   = !form.tipo
-  return !errors.parcela_id && !errors.fecha && !tipoError.value
+  const diasMal = esRecurrente.value && !(cadaDias.value >= 1 && cadaDias.value <= 365)
+  errors.cada_dias = diasMal ? 'Indica entre 1 y 365 días.' : ''
+  return !errors.parcela_id && !errors.fecha && !tipoError.value && !diasMal
 }
 
 async function handleSubmit() {
@@ -258,56 +261,27 @@ async function handleSubmit() {
 
   try {
     if (isEditing.value) {
-      const updated = await store.update(Number(route.params['id']), payload as TratamientoForm)
-      savedId.value   = updated.id
-      savedTipo.value = updated.tipo ?? null
+      await store.update(Number(route.params['id']), payload as TratamientoForm)
       toast('Tratamiento actualizado')
-
-      // Si ya tenía un recordatorio configurado, no se vuelve a preguntar —
-      // se gestiona desde el listado con el icono de campana.
-      if (teniaRecordatorio.value) {
-        router.push({ name: 'tratamientos' })
-        return
-      }
+      router.push({ name: 'tratamientos' })
+    } else if (esRecurrente.value) {
+      await recurrentesStore.create({
+        ...payload, tiempo_dedicado: null, cada_dias: cadaDias.value,
+      } as TratamientoForm)
+      toast('Recurrente creado')
+      router.push({ name: 'tratamientos', query: { tab: 'recurrentes' } })
     } else {
       const created = await store.create(payload as TratamientoForm)
-      savedId.value   = created.id
-      savedTipo.value = created.tipo ?? null
       toast('Tratamiento guardado')
+      sugerirPara.value = created
     }
-    showRecordatorioDialog.value = true
   } finally {
     saving.value = false
   }
 }
 
-async function onRecordatorioConfirm(fecha: string) {
-  const id = savedId.value
-  if (id) {
-    await store.update(id, {
-      recordatorio_activo: true,
-      proxima_fecha:       fecha,
-    } as Partial<TratamientoForm>)
-  }
-  showRecordatorioDialog.value = false
-  router.push({ name: 'tratamientos' })
-}
-
-async function onRecordatorioClear() {
-  const id = savedId.value
-  if (id) {
-    await store.update(id, {
-      recordatorio_activo: false,
-      proxima_fecha:       null,
-    } as Partial<TratamientoForm>)
-  }
-  showRecordatorioDialog.value = false
-  router.push({ name: 'tratamientos' })
-}
-
-function onRecordatorioSkip() {
-  showRecordatorioDialog.value = false
-  router.push({ name: 'tratamientos' })
+function alTerminar(enRecurrentes: boolean) {
+  router.push({ name: 'tratamientos', query: enRecurrentes ? { tab: 'recurrentes' } : {} })
 }
 
 watch(saving, val => setSaving(val))
@@ -350,19 +324,19 @@ const sectionStyle  = `background: linear-gradient(135deg, var(--color-primary-d
             <label class="block text-sm font-medium text-ink-muted mb-1.5">
               Parcela <span class="text-danger">*</span>
             </label>
-            <select
+            <AppSelect
               v-model="form.parcela_id"
-              :class="[inputCls, errors.parcela_id ? '!border-danger !ring-danger/20' : '']"
+              label="Parcela"
+              placeholder="Selecciona una parcela…"
+              :invalid="!!errors.parcela_id"
+              :options="parcelasStore.parcelas.map(p => ({ value: p.id, label: p.nombre }))"
               @change="errors.parcela_id = ''"
-            >
-              <option :value="null" disabled>Selecciona una parcela…</option>
-              <option v-for="p in parcelasStore.parcelas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-            </select>
+            />
             <p v-if="errors.parcela_id" class="mt-1 text-xs text-danger">{{ errors.parcela_id }}</p>
           </div>
           <div>
             <label class="block text-sm font-medium text-ink-muted mb-1.5">
-              Fecha <span class="text-danger">*</span>
+              {{ esRecurrente ? 'Día que toca la primera vez' : 'Fecha' }} <span class="text-danger">*</span>
             </label>
             <input
               v-model="form.fecha"
@@ -371,6 +345,15 @@ const sectionStyle  = `background: linear-gradient(135deg, var(--color-primary-d
               @change="errors.fecha = ''"
             />
             <p v-if="errors.fecha" class="mt-1 text-xs text-danger">{{ errors.fecha }}</p>
+          </div>
+          <div v-if="esRecurrente">
+            <label for="cada-dias" class="block text-sm font-medium text-ink-muted mb-1.5">
+              Se repite cada (días) <span class="text-danger">*</span>
+            </label>
+            <input id="cada-dias" v-model.number="cadaDias" type="number" inputmode="numeric" min="1" max="365"
+                   :class="[inputCls, errors.cada_dias ? '!border-danger !ring-danger/20' : '']"
+                   @input="errors.cada_dias = ''" />
+            <p v-if="errors.cada_dias" class="mt-1 text-xs text-danger">{{ errors.cada_dias }}</p>
           </div>
         </div>
       </section>
@@ -565,28 +548,21 @@ const sectionStyle  = `background: linear-gradient(135deg, var(--color-primary-d
         <div class="p-5 space-y-5">
           <div>
             <label class="block text-sm font-medium text-ink-muted mb-1.5">Responsable</label>
-            <div class="relative">
-              <select
-                :value="form.responsable ?? ''"
-                class="w-full appearance-none px-3 py-2.5 pr-9 text-sm text-ink bg-surface
-                       border border-border rounded-[var(--radius-input)]
-                       focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                @change="onResponsableChange"
-              >
-                <option value="">Sin asignar</option>
-                <option v-for="r in responsableOpciones" :key="r.id" :value="r.nombre">{{ r.nombre }}</option>
-                <option value="__nuevo__">+ Añadir responsable nuevo…</option>
-              </select>
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"
-                   class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle">
-                <path fill-rule="evenodd" d="M4.22 6.22a.75.75 0 011.06 0L8 8.94l2.72-2.72a.75.75 0 111.06 1.06l-3.25 3.25a.75.75 0 01-1.06 0L4.22 7.28a.75.75 0 010-1.06z" clip-rule="evenodd"/>
-              </svg>
-            </div>
+            <AppSelect
+              :model-value="form.responsable ?? ''"
+              label="Responsable"
+              :options="[
+                { value: '', label: 'Sin asignar' },
+                ...responsableOpciones.map(r => ({ value: r.nombre, label: r.nombre })),
+                { value: '__nuevo__', label: '+ Añadir responsable nuevo…' },
+              ]"
+              @change="onResponsableChange"
+            />
             <p class="mt-1.5 text-xs text-ink-subtle">
               ¿No está en la lista? Elige "Añadir responsable nuevo" para alguien externo.
             </p>
           </div>
-          <div class="text-center">
+          <div v-if="!esRecurrente" class="text-center">
             <label class="block text-sm font-medium text-ink-muted mb-2">Tiempo dedicado</label>
             <div class="flex items-center border border-border rounded-[var(--radius-input)] overflow-hidden bg-surface max-w-[200px] mx-auto">
               <button type="button"
@@ -658,14 +634,7 @@ const sectionStyle  = `background: linear-gradient(135deg, var(--color-primary-d
     </form>
 
     <!-- Diálogo recordatorio post-guardado -->
-    <RecordatorioDialog
-      v-if="showRecordatorioDialog"
-      :tipo="savedTipo"
-      :fecha-actual="savedFechaAviso"
-      @confirm="onRecordatorioConfirm"
-      @clear="onRecordatorioClear"
-      @skip="onRecordatorioSkip"
-    />
+    <SugerirRecurrente v-if="sugerirPara" :tratamiento="sugerirPara" @fin="alTerminar" />
 
     <!-- Selector de producto del catálogo -->
     <ProductoPickerModal
