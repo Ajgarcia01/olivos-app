@@ -11,7 +11,7 @@ class PushSubscriptionController extends Controller
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'endpoint'   => ['required', 'url:https'],
+            'endpoint'   => ['required', 'url:https', 'max:700'],
             'public_key' => ['required', 'string'],
             'auth_token' => ['required', 'string'],
         ]);
@@ -19,6 +19,7 @@ class PushSubscriptionController extends Controller
         PushSubscription::updateOrCreate(
             ['endpoint' => $request->endpoint],
             [
+                'user_id'    => $request->user()->id,
                 'public_key' => $request->public_key,
                 'auth_token' => $request->auth_token,
                 'user_agent' => $request->userAgent(),

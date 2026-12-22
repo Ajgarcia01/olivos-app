@@ -1,5 +1,5 @@
 // Service worker — cachea el app shell (offline) y gestiona notificaciones push.
-const CACHE = 'olivos-v3'
+const CACHE = 'olivos-v5'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pwa-icon.svg', '/favicon.svg']
 
 self.addEventListener('install', (event) => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
 
-  const url = new URL(request)
+  const url = new URL(request.url)
 
   // No interceptar llamadas a la API ni a otros orígenes
   if (url.origin !== self.location.origin) return
@@ -39,8 +39,11 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) =>
       cached ||
       fetch(request).then((resp) => {
-        const copy = resp.clone()
-        caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})
+        // Un 404 o un error no se guarda: quedaría fijo en la caché
+        if (resp.ok) {
+          const copy = resp.clone()
+          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})
+        }
         return resp
       })
     )
@@ -54,8 +57,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title ?? 'Recordatorio de tratamiento', {
       body:    data.body ?? '',
-      icon:    '/pwa-icon.svg',
-      badge:   '/favicon.svg',
+      icon:    '/pwa-icon-192.png',
+      badge:   '/badge-96.png',
       data:    { url: data.url ?? '/tratamientos' },
       vibrate: [200, 100, 200],
     })

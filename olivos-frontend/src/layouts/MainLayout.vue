@@ -4,6 +4,10 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { usePageHeader } from '@/composables/usePageHeader'
 import { useHaptic } from '@/composables/useHaptic'
+import { usePushNotifications } from '@/composables/usePushNotifications'
+
+// Registra en el servidor la suscripción que este dispositivo ya tuviera
+usePushNotifications().sincronizar()
 
 const router = useRouter()
 const route  = useRoute()

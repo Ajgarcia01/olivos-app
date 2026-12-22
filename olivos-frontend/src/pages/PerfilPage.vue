@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authService } from '@/services/authService'
 import { useToast } from '@/composables/useToast'
+import { usePushNotifications } from '@/composables/usePushNotifications'
 
 const router = useRouter()
 const auth   = useAuthStore()
@@ -21,8 +22,30 @@ const profile = reactive({
 const profileErrors = reactive({ name: '', email: '' })
 
 const notif = reactive({
-  hora: auth.user?.hora_recordatorios?.slice(0, 5) ?? '08:00',
+  hora:       auth.user?.hora_recordatorios?.slice(0, 5) ?? '08:00',
+  correo:     auth.user?.avisos_correo ?? false,
+  diasAntes:  auth.user?.correo_dias_antes ?? 0,
 })
+
+const { activo: pushActivo, isSupported: pushSupported, subscribe, unsubscribe, sincronizar } = usePushNotifications()
+const cambiandoPush = ref(false)
+sincronizar()
+
+async function togglePush() {
+  cambiandoPush.value = true
+  try {
+    if (pushActivo.value) {
+      await unsubscribe()
+      return
+    }
+    const r = await subscribe()
+    if (r === 'ok') toast('Notificaciones activadas en este dispositivo')
+    else if (r === 'denied') toast('El navegador tiene bloqueadas las notificaciones', 'error')
+    else toast('No se pudieron activar las notificaciones', 'error')
+  } finally {
+    cambiandoPush.value = false
+  }
+}
 
 const pwd = reactive({
   current_password: '',
@@ -57,10 +80,15 @@ async function saveProfile() {
 async function saveNotif() {
   savingNotif.value = true
   try {
-    await auth.updateProfile(auth.user!.name, auth.user!.email, notif.hora)
-    toast('Hora de aviso actualizada')
+    await auth.updateProfile(auth.user!.name, auth.user!.email, {
+      hora_recordatorios: notif.hora,
+      avisos_correo:      notif.correo,
+      correo_dias_antes:  Math.min(30, Math.max(0, Math.round(Number(notif.diasAntes) || 0))),
+    })
+    notif.diasAntes = auth.user!.correo_dias_antes
+    toast('Avisos actualizados')
   } catch {
-    toast('No se pudo actualizar la hora de aviso', 'error')
+    toast('No se pudieron actualizar los avisos', 'error')
   } finally {
     savingNotif.value = false
   }
@@ -176,8 +204,40 @@ const sectionHeader = `flex items-center gap-3 px-5 py-3.5 border-b border-borde
             :class="[inputCls, 'border-border']"
           />
           <p class="mt-1.5 text-xs text-ink-subtle">
-            Los recordatorios activos de tratamientos se avisan por notificación push a esta hora.
+            Solo se avisa de los tratamientos que tengan el recordatorio activado.
           </p>
+        </div>
+
+        <!-- Push: se activa por dispositivo -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-ink">Notificaciones push</p>
+            <p class="text-xs text-ink-subtle">
+              {{ !pushSupported ? 'Este navegador no las admite'
+                : pushActivo ? 'Activadas en este dispositivo. Avisan el mismo día.'
+                : 'Desactivadas en este dispositivo' }}
+            </p>
+          </div>
+          <button v-if="pushSupported" type="button" :disabled="cambiandoPush || pushActivo === null"
+                  class="text-sm font-semibold text-primary hover:underline disabled:opacity-60 flex-shrink-0"
+                  @click="togglePush">
+            {{ pushActivo ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+
+        <!-- Correo -->
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-ink">Avisos por correo</span>
+            <span class="block text-xs text-ink-subtle truncate">Se envían a {{ auth.user?.email }}</span>
+          </span>
+          <input v-model="notif.correo" type="checkbox" class="w-5 h-5 accent-[var(--color-primary)] flex-shrink-0" />
+        </label>
+        <div v-if="notif.correo">
+          <label class="block text-sm font-medium text-ink-muted mb-1.5">Días de antelación del correo</label>
+          <input v-model.number="notif.diasAntes" type="number" min="0" max="30"
+                 :class="[inputCls, 'border-border']" />
+          <p class="mt-1.5 text-xs text-ink-subtle">0 = el mismo día, 1 = el día anterior.</p>
         </div>
         <div class="flex justify-end">
           <button
@@ -191,7 +251,7 @@ const sectionHeader = `flex items-center gap-3 px-5 py-3.5 border-b border-borde
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
             </svg>
-            Guardar hora
+            Guardar avisos
           </button>
         </div>
       </div>

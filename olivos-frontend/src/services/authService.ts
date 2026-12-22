@@ -1,5 +1,5 @@
 import api, { initCsrf } from './api'
-import type { AuthUser } from '@/types/auth'
+import type { AuthUser, PreferenciasAviso } from '@/types/auth'
 
 export const authService = {
 
@@ -21,8 +21,8 @@ export const authService = {
     await api.post('auth/logout')
   },
 
-  async updateProfile(name: string, email: string, hora_recordatorios?: string): Promise<AuthUser> {
-    const { data } = await api.put<{ user: AuthUser }>('auth/profile', { name, email, hora_recordatorios })
+  async updateProfile(name: string, email: string, avisos?: PreferenciasAviso): Promise<AuthUser> {
+    const { data } = await api.put<{ user: AuthUser }>('auth/profile', { name, email, ...avisos })
     return data.user
   },
 

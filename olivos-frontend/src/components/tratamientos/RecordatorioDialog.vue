@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import { useAuthStore } from '@/stores/auth'
+import { useToast } from '@/composables/useToast'
 
 const props = defineProps<{
   tipo?: string | null
@@ -13,7 +15,13 @@ const emit = defineEmits<{
   skip:    []
 }>()
 
-const { isSupported: pushSupported, getSubscription, subscribe: subscribePush } = usePushNotifications()
+const { activo: pushActivo, isSupported: pushSupported, subscribe: subscribePush, sincronizar } = usePushNotifications()
+const auth = useAuthStore()
+const { show: toast } = useToast()
+
+// Solo si no hay ningún canal activo; mientras se comprueba no se muestra
+const sinAvisos = computed(() =>
+  pushSupported && pushActivo.value === false && !auth.user?.avisos_correo)
 
 function defaultFecha(): string {
   const d = new Date()
@@ -22,7 +30,6 @@ function defaultFecha(): string {
 }
 
 const fecha      = ref(props.fechaActual ?? defaultFecha())
-const pushOk     = ref(false)
 const pushLoading = ref(false)
 
 const hoy = new Date().toISOString().slice(0, 10)
@@ -32,13 +39,14 @@ const fechaLabel = computed(() => {
   return `${d}/${m}/${y}`
 })
 
-getSubscription().then(s => { pushOk.value = !!s }).catch(() => {})
+sincronizar()
 
 async function activarPush() {
   pushLoading.value = true
   try {
     const r = await subscribePush()
-    pushOk.value = r === 'ok'
+    if (r === 'denied') toast('El navegador tiene bloqueadas las notificaciones', 'error')
+    else if (r === 'error') toast('No se pudieron activar las notificaciones', 'error')
   } finally {
     pushLoading.value = false
   }
@@ -64,7 +72,7 @@ async function activarPush() {
             <p class="text-base font-bold text-ink leading-snug">
               ¿Te avisamos para el próximo{{ tipo ? ` ${tipo}` : '' }}?
             </p>
-            <p class="text-sm text-ink-subtle mt-0.5">Elige el día y recibirás una notificación</p>
+            <p class="text-sm text-ink-subtle mt-0.5">Elige el día y te avisaremos</p>
           </div>
         </div>
 
@@ -84,7 +92,7 @@ async function activarPush() {
         </div>
 
         <!-- Aviso push si no está activo -->
-        <div v-if="pushSupported && !pushOk"
+        <div v-if="sinAvisos"
              class="flex items-center gap-3 bg-amber-50 border border-amber-200
                     rounded-[var(--radius-input)] px-3 py-2.5">
           <svg viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 text-amber-600 flex-shrink-0">
