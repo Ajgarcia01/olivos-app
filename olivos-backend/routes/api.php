@@ -5,6 +5,7 @@ use App\Http\Controllers\ParcelaController;
 use App\Http\Controllers\ProduccionController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\RecurrenteController;
 use App\Http\Controllers\ResponsableController;
 use App\Http\Controllers\ResumenController;
 use App\Http\Controllers\TipoTratamientoController;
@@ -36,6 +37,12 @@ Route::middleware(['web', 'auth:sanctum'])->group(function () {
         ->parameters(['tipos-tratamiento' => 'tipoTratamiento'])
         ->only(['index', 'store', 'destroy']);
     Route::apiResource('responsables', ResponsableController::class)->only(['index', 'store', 'destroy']);
+
+    Route::apiResource('recurrentes', RecurrenteController::class)->only(['index', 'store', 'update']);
+    Route::post('tratamientos/{tratamiento}/recurrente', [RecurrenteController::class, 'desdeTratamiento']);
+    Route::post('tratamientos/{tratamiento}/vincular',   [RecurrenteController::class, 'vincular']);
+    Route::post('recurrentes/{recurrente}/hecho',    [RecurrenteController::class, 'hecho']);
+    Route::post('recurrentes/{recurrente}/posponer', [RecurrenteController::class, 'posponer']);
 
     Route::post('push-subscriptions',   [PushSubscriptionController::class, 'store']);
     Route::delete('push-subscriptions', [PushSubscriptionController::class, 'destroy']);

@@ -9,7 +9,6 @@ export const useTiposTratamientoStore = defineStore('tiposTratamiento', () => {
   const error   = ref<string | null>(null)
 
   async function fetchAll() {
-    if (tipos.value.length) return
     loading.value = true
     error.value   = null
     try {

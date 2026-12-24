@@ -4,7 +4,10 @@ import { useRouter } from 'vue-router'
 import { useTratamientosStore }     from '@/stores/tratamientos'
 import { useParcelasStore }         from '@/stores/parcelas'
 import { useTiposTratamientoStore } from '@/stores/tiposTratamiento'
+import SugerirRecurrente            from './SugerirRecurrente.vue'
 import { useToast }                 from '@/composables/useToast'
+import { fechaIso } from '@/utils/fecha'
+import type { Tratamiento } from '@/types/tratamiento'
 import { useHaptic }                from '@/composables/useHaptic'
 import { useTipoTratamientoMeta, hexToRgba } from '@/composables/useTipoTratamientoMeta'
 
@@ -21,13 +24,32 @@ const { meta: tipoMeta } = useTipoTratamientoMeta()
 const saving    = ref(false)
 const parcelaId = ref<number | null>(null)
 const tipo      = ref<string | null>(null)
-const fecha     = ref(new Date().toISOString().slice(0, 10))
+const fecha     = ref(fechaIso())
 
 onMounted(() => {
   tiposStore.fetchAll()
 })
 
 const err = reactive({ parcela: false, tipo: false })
+
+// Sugerencia tras guardar: se pregunta una sola vez
+const sugerirPara  = ref<Tratamiento | null>(null)
+const abrirDespues = ref(false)
+
+function terminar(enRecurrentes: boolean) {
+  const { id } = sugerirPara.value!
+  emit('close')
+  if (abrirDespues.value) {
+    router.push({ name: 'tratamiento-editar', params: { id } })
+  } else if (enRecurrentes) {
+    router.push({ name: 'tratamientos', query: { tab: 'recurrentes' } })
+  } else {
+    toast('Tratamiento guardado', 'success', 6000, {
+      label:   'Completar',
+      onClick: () => router.push({ name: 'tratamiento-editar', params: { id } }),
+    })
+  }
+}
 
 async function guardar(irAEditar = false) {
   err.parcela = !parcelaId.value
@@ -46,15 +68,9 @@ async function guardar(irAEditar = false) {
       proxima_fecha: null, avisar_dia_antes: true,
     })
     hapticOk()
-    emit('close')
-    if (irAEditar) {
-      router.push({ name: 'tratamiento-editar', params: { id: created.id } })
-    } else {
-      toast('Tratamiento guardado', 'success', 6000, {
-        label:   'Completar',
-        onClick: () => router.push({ name: 'tratamiento-editar', params: { id: created.id } }),
-      })
-    }
+    // Se sugiere hacerlo recurrente antes de cerrar
+    abrirDespues.value = irAEditar
+    sugerirPara.value  = created
   } finally {
     saving.value = false
   }
@@ -62,7 +78,9 @@ async function guardar(irAEditar = false) {
 </script>
 
 <template>
-  <Teleport to="body">
+  <SugerirRecurrente v-if="sugerirPara" :tratamiento="sugerirPara" @fin="terminar" />
+
+  <Teleport v-else to="body">
     <div class="fixed inset-0 z-[400] flex flex-col justify-end">
       <!-- Overlay -->
       <div class="absolute inset-0 bg-black/50 backdrop-blur-[2px]" @click="emit('close')"></div>

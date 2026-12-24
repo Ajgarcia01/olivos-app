@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useProduccionStore } from '@/stores/produccion'
@@ -130,14 +131,14 @@ const sectionStyle = `background: linear-gradient(135deg, var(--color-primary-da
           <h2 class="text-xs font-bold text-white uppercase tracking-wider">Parcela</h2>
         </div>
         <div class="p-5">
-          <select
-            v-model="form.parcela_id"
-            :class="[inputCls, errors.parcela_id ? '!border-danger !ring-danger/20' : '']"
-            @change="errors.parcela_id = ''"
-          >
-            <option :value="null" disabled>Selecciona una parcela…</option>
-            <option v-for="p in parcelasStore.parcelas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-          </select>
+          <AppSelect
+              v-model="form.parcela_id"
+              label="Parcela"
+              placeholder="Selecciona una parcela…"
+              :invalid="!!errors.parcela_id"
+              :options="parcelasStore.parcelas.map(p => ({ value: p.id, label: p.nombre }))"
+              @change="errors.parcela_id = ''"
+            />
           <p v-if="errors.parcela_id" class="mt-1 text-xs text-danger">{{ errors.parcela_id }}</p>
         </div>
       </section>

@@ -21,9 +21,15 @@ export const useTratamientosStore = defineStore('tratamientos', () => {
     }
   }
 
+  // Mismo orden que devuelve el servidor, para que la agrupación por mes no se rompa
+  function ordenar() {
+    tratamientos.value.sort((a, b) => b.fecha.localeCompare(a.fecha))
+  }
+
   async function create(form: TratamientoForm) {
     const res = await tratamientoService.create(form)
     tratamientos.value.unshift(res.data)
+    ordenar()
     return res.data
   }
 
@@ -31,6 +37,7 @@ export const useTratamientosStore = defineStore('tratamientos', () => {
     const res = await tratamientoService.update(id, form)
     const idx = tratamientos.value.findIndex((t: Tratamiento) => t.id === id)
     if (idx !== -1) tratamientos.value[idx] = res.data
+    ordenar()
     return res.data
   }
 

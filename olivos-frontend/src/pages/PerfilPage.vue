@@ -4,11 +4,13 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authService } from '@/services/authService'
 import { useToast } from '@/composables/useToast'
+import { useExportar } from '@/composables/useExportar'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 
 const router = useRouter()
 const auth   = useAuthStore()
 const { show: toast } = useToast()
+const { exportando, exportar } = useExportar()
 
 const savingProfile  = ref(false)
 const savingPassword = ref(false)
@@ -314,6 +316,20 @@ const sectionHeader = `flex items-center gap-3 px-5 py-3.5 border-b border-borde
           </button>
         </div>
       </div>
+    </section>
+
+    <!-- Exportar datos -->
+    <section class="bg-surface rounded-[var(--radius-card)] border border-border p-5 flex items-center justify-between gap-3"
+             style="box-shadow: var(--shadow-card);">
+      <div class="min-w-0">
+        <p class="text-sm font-semibold text-ink">Exportar a Excel</p>
+        <p class="text-xs text-ink-subtle">Todos los tratamientos y cosechas</p>
+      </div>
+      <button type="button" :disabled="exportando"
+              class="flex-shrink-0 h-10 px-4 text-sm font-semibold text-white bg-primary rounded-[var(--radius-btn)] disabled:opacity-50"
+              @click="exportar">
+        {{ exportando ? 'Preparando…' : 'Descargar' }}
+      </button>
     </section>
 
     <!-- Cerrar sesión (móvil) -->

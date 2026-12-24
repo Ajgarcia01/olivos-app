@@ -9,7 +9,6 @@ export const useResponsablesStore = defineStore('responsables', () => {
   const error   = ref<string | null>(null)
 
   async function fetchAll() {
-    if (responsables.value.length) return
     loading.value = true
     error.value   = null
     try {

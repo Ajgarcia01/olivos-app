@@ -9,7 +9,6 @@ export const useProductosStore = defineStore('productos', () => {
   const error     = ref<string | null>(null)
 
   async function fetchAll() {
-    if (productos.value.length) return
     loading.value = true
     error.value   = null
     try {

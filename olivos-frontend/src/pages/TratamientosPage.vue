@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTratamientosStore }     from '@/stores/tratamientos'
 import { useParcelasStore }         from '@/stores/parcelas'
 import { useTiposTratamientoStore } from '@/stores/tiposTratamiento'
+import IconoRecurrente              from '@/components/tratamientos/IconoRecurrente.vue'
+import ListaRecurrentes             from '@/components/tratamientos/ListaRecurrentes.vue'
 import AppBadge                     from '@/components/ui/AppBadge.vue'
 import AppEmptyState                from '@/components/ui/AppEmptyState.vue'
 import SwipeToDelete                from '@/components/ui/SwipeToDelete.vue'
@@ -12,6 +15,7 @@ import QuickTratamientoSheet        from '@/components/tratamientos/QuickTratami
 import TipoFilterModal              from '@/components/tratamientos/TipoFilterModal.vue'
 import type { Tratamiento, TratamientoForm } from '@/types/tratamiento'
 import { useToast }                 from '@/composables/useToast'
+import { fechaIso } from '@/utils/fecha'
 import { useTipoTratamientoMeta, hexToRgba } from '@/composables/useTipoTratamientoMeta'
 
 const { show: toast } = useToast()
@@ -47,6 +51,13 @@ function hasBody(t: Tratamiento): boolean {
 }
 
 const router            = useRouter()
+const route             = useRoute()
+
+// La pestaña va en la URL para que el aviso pueda abrirla directamente
+const enRecurrentes = computed(() => route.query['tab'] === 'recurrentes')
+function cambiarPestana(recurrentes: boolean) {
+  router.replace({ query: recurrentes ? { tab: 'recurrentes' } : {} })
+}
 const tratamientosStore = useTratamientosStore()
 const parcelasStore     = useParcelasStore()
 
@@ -127,6 +138,7 @@ const tratamientosAgrupados = computed((): Grupo[] => {
 const quickSheet = ref(false)
 
 function abrirCrear()                { router.push({ name: 'tratamiento-nuevo' }) }
+function crearRecurrente()           { router.push({ name: 'recurrente-nuevo' }) }
 function abrirEditar(t: Tratamiento) { router.push({ name: 'tratamiento-editar', params: { id: t.id } }) }
 function clonarTratamiento(t: Tratamiento) {
   router.push({ name: 'tratamiento-nuevo', query: { clonar: t.id } })
@@ -169,8 +181,9 @@ async function handleDelete(id: number) {
     fecha: t.fecha, coste: t.coste != null ? Number(t.coste) : null,
     notas: t.notas, responsable: t.responsable,
     tiempo_dedicado: t.tiempo_dedicado,
-    recordatorio_activo: false, frecuencia: null,
-    proxima_fecha: null, avisar_dia_antes: true,
+    recurrente_id: t.recurrente_id, fecha_prevista: t.fecha_prevista,
+    recordatorio_activo: t.recordatorio_activo, frecuencia: t.frecuencia,
+    proxima_fecha: t.proxima_fecha, avisar_dia_antes: t.avisar_dia_antes,
   }
   await tratamientosStore.remove(id)
   toast('Tratamiento eliminado', 'success', 5000, {
@@ -204,7 +217,7 @@ interface CalDay { date: string; day: number; current: boolean; today: boolean; 
 const calDays = computed((): CalDay[] => {
   const y   = calYear.value
   const m   = calMonth.value
-  const hoy = new Date().toISOString().slice(0, 10)
+  const hoy = fechaIso()
   const firstDow    = new Date(y, m, 1).getDay()
   const startOffset = firstDow === 0 ? 6 : firstDow - 1
   const daysInMonth = new Date(y, m + 1, 0).getDate()
@@ -212,7 +225,7 @@ const calDays = computed((): CalDay[] => {
 
   for (let i = startOffset; i > 0; i--) {
     const d    = new Date(y, m, 1 - i)
-    const date = d.toISOString().slice(0, 10)
+    const date = fechaIso(d)
     days.push({ date, day: d.getDate(), current: false, today: date === hoy, items: tratamientosByFecha.value.get(date) ?? [] })
   }
   for (let d = 1; d <= daysInMonth; d++) {
@@ -222,7 +235,7 @@ const calDays = computed((): CalDay[] => {
   let next = 1
   while (days.length < 42) {
     const d    = new Date(y, m + 1, next++)
-    const date = d.toISOString().slice(0, 10)
+    const date = fechaIso(d)
     days.push({ date, day: d.getDate(), current: false, today: date === hoy, items: tratamientosByFecha.value.get(date) ?? [] })
   }
   return days
@@ -238,7 +251,7 @@ function nextMonth() {
 }
 function goToday() {
   calYear.value = new Date().getFullYear(); calMonth.value = new Date().getMonth()
-  selectedDate.value = new Date().toISOString().slice(0, 10)
+  selectedDate.value = fechaIso()
 }
 function toggleDate(date: string) { selectedDate.value = selectedDate.value === date ? null : date }
 
@@ -273,7 +286,8 @@ watch(vistaCalendario, (on) => {
       </div>
       <div class="flex items-center gap-2">
         <!-- Toggle vista desktop -->
-        <div class="hidden md:flex items-center rounded-[var(--radius-btn)] border border-border overflow-hidden">
+        <div v-show="!enRecurrentes"
+             class="hidden md:flex items-center rounded-[var(--radius-btn)] border border-border overflow-hidden">
           <button
             class="px-3 h-9 flex items-center gap-1.5 text-sm font-medium transition-colors"
             :class="!vistaCalendario ? 'bg-primary text-white' : 'text-ink-muted hover:bg-surface-subtle'"
@@ -299,15 +313,28 @@ watch(vistaCalendario, (on) => {
           class="hidden md:flex items-center gap-2 px-4 h-10 flex-shrink-0
                  text-sm font-semibold text-white bg-primary hover:bg-primary-dark
                  rounded-[var(--radius-btn)] transition-colors"
-          @click="abrirCrear"
+          @click="enRecurrentes ? crearRecurrente() : abrirCrear()"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
             <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"/>
           </svg>
-          Nuevo tratamiento
+          {{ enRecurrentes ? 'Nuevo recurrente' : 'Nuevo tratamiento' }}
         </button>
       </div>
     </div>
+
+    <div class="grid grid-cols-2 gap-1 p-1 mb-4 max-w-xs mx-auto bg-surface border border-border rounded-[var(--radius-btn)]">
+      <button type="button" class="py-1.5 text-sm font-semibold rounded-[var(--radius-btn)]"
+              :class="!enRecurrentes ? 'bg-primary text-white' : 'text-ink-muted'"
+              @click="cambiarPestana(false)">Historial</button>
+      <button type="button" class="py-1.5 text-sm font-semibold rounded-[var(--radius-btn)]"
+              :class="enRecurrentes ? 'bg-primary text-white' : 'text-ink-muted'"
+              @click="cambiarPestana(true)">Recurrentes</button>
+    </div>
+
+    <ListaRecurrentes v-if="enRecurrentes" />
+
+    <div v-show="!enRecurrentes">
 
     <!-- ── Filtros rediseñados ────────────────────────────────────────── -->
     <div class="mb-5 space-y-2">
@@ -315,21 +342,8 @@ watch(vistaCalendario, (on) => {
       <!-- Fila 1: parcela + botón tipo + botón fechas + limpiar -->
       <div class="flex items-center gap-2">
         <!-- Parcela select compacto -->
-        <div class="relative flex-1 min-w-0">
-          <select
-            v-model="filtroParcela"
-            class="w-full appearance-none pl-3 pr-9 py-2 text-sm border border-border-strong
-                   rounded-[var(--radius-input)] bg-surface text-ink
-                   focus:outline-none focus:border-primary focus:ring-0"
-          >
-            <option value="">Todas las parcelas</option>
-            <option v-for="p in parcelasStore.parcelas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-          </select>
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"
-               class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle">
-            <path fill-rule="evenodd" d="M4.22 6.22a.75.75 0 011.06 0L8 8.94l2.72-2.72a.75.75 0 111.06 1.06l-3.25 3.25a.75.75 0 01-1.06 0L4.22 7.28a.75.75 0 010-1.06z" clip-rule="evenodd"/>
-          </svg>
-        </div>
+        <AppSelect v-model="filtroParcela" label="Parcela" class="flex-1"
+          :options="[{ value: '', label: 'Todas las parcelas' }, ...parcelasStore.parcelas.map(p => ({ value: p.id, label: p.nombre }))]" />
 
         <!-- Botón tipo (abre modal) -->
         <button
@@ -562,6 +576,7 @@ watch(vistaCalendario, (on) => {
                       <p class="text-sm font-semibold text-ink leading-snug truncate">{{ t.parcela?.nombre ?? '—' }}</p>
                       <div class="flex flex-wrap gap-1 mt-1">
                         <AppBadge v-if="t.tipo" :tipo="t.tipo" />
+                        <span v-if="t.recurrente_id" class="inline-flex items-center text-primary" title="Recurrente"><IconoRecurrente class="w-3.5 h-3.5" /></span>
                         <span v-if="t.recordatorio_activo && t.proxima_fecha"
                           class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold
                                  text-primary-dark bg-primary-light rounded-full ring-1 ring-inset ring-primary/20">
@@ -573,7 +588,7 @@ watch(vistaCalendario, (on) => {
                     <div class="flex items-center gap-0.5 flex-shrink-0 mt-0.5">
                       <button class="w-7 h-7 flex items-center justify-center rounded-full transition-colors"
                         :class="t.recordatorio_activo ? 'text-primary bg-primary-light' : 'text-ink-subtle/50 hover:text-primary hover:bg-primary-light'"
-                        @click.stop="abrirRecordatorio(t)">
+                        v-if="!t.recurrente_id" @click.stop="abrirRecordatorio(t)">
                         <svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5"><path d="M8 1a5 5 0 0 0-5 5v2.586l-.707.707A1 1 0 0 0 3 11h10a1 1 0 0 0 .707-1.707L13 8.586V6A5 5 0 0 0 8 1zM8 15a2 2 0 0 1-1.732-1h3.464A2 2 0 0 1 8 15z"/></svg>
                       </button>
                       <button class="w-7 h-7 flex items-center justify-center rounded-full text-ink-subtle/50 hover:text-primary hover:bg-primary-light transition-colors"
@@ -628,6 +643,7 @@ watch(vistaCalendario, (on) => {
                   <p class="text-sm font-semibold text-ink leading-snug truncate pr-14">{{ t.parcela?.nombre ?? '—' }}</p>
                   <div class="flex flex-wrap gap-1 mt-1">
                     <AppBadge v-if="t.tipo" :tipo="t.tipo" />
+                    <span v-if="t.recurrente_id" class="inline-flex items-center text-primary" title="Recurrente"><IconoRecurrente class="w-3.5 h-3.5" /></span>
                     <span v-if="t.recordatorio_activo && t.proxima_fecha"
                       class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold
                              text-primary-dark bg-primary-light rounded-full ring-1 ring-inset ring-primary/20">
@@ -657,7 +673,7 @@ watch(vistaCalendario, (on) => {
               <div class="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button class="w-7 h-7 flex items-center justify-center rounded-[var(--radius-btn)] bg-surface/90 transition-colors"
                   :class="t.recordatorio_activo ? 'text-primary bg-primary-light/80' : 'text-ink-subtle hover:text-primary hover:bg-primary-light'"
-                  @click.stop="abrirRecordatorio(t)">
+                  v-if="!t.recurrente_id" @click.stop="abrirRecordatorio(t)">
                   <svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5"><path d="M8 1a5 5 0 0 0-5 5v2.586l-.707.707A1 1 0 0 0 3 11h10a1 1 0 0 0 .707-1.707L13 8.586V6A5 5 0 0 0 8 1zM8 15a2 2 0 0 1-1.732-1h3.464A2 2 0 0 1 8 15z"/></svg>
                 </button>
                 <button class="w-7 h-7 flex items-center justify-center rounded-[var(--radius-btn)] bg-surface/90 text-ink-subtle hover:text-primary hover:bg-primary-light transition-colors" @click.stop="clonarTratamiento(t)">
@@ -695,6 +711,8 @@ watch(vistaCalendario, (on) => {
 
     </template>
 
+    </div>
+
     <!-- ── FAB móvil — abre el sheet rápido ──────────────────────────── -->
     <button
       class="md:hidden fixed bottom-24 right-4 z-30
@@ -703,8 +721,8 @@ watch(vistaCalendario, (on) => {
              shadow-[0_4px_20px_rgba(74,104,53,0.4)]
              hover:bg-primary-dark active:scale-95 hover:scale-110 transition-all"
       style="transition-timing-function: cubic-bezier(0.34,1.56,0.64,1); transition-duration: 200ms;"
-      aria-label="Nuevo tratamiento"
-      @click="quickSheet = true"
+      :aria-label="enRecurrentes ? 'Nuevo recurrente' : 'Nuevo tratamiento'"
+      @click="enRecurrentes ? crearRecurrente() : (quickSheet = true)"
     >
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-6 h-6">
         <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"/>

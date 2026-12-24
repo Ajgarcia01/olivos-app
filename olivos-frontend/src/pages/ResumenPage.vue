@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useParcelasStore }     from '@/stores/parcelas'
 import { useTratamientosStore } from '@/stores/tratamientos'
 import { useAuthStore }         from '@/stores/auth'
+import { useToast }             from '@/composables/useToast'
 import { resumenService }       from '@/services/resumenService'
 import AppBadge from '@/components/ui/AppBadge.vue'
+import ErrorCarga from '@/components/ui/ErrorCarga.vue'
 import type { ResumenGeneral, ResumenParcela } from '@/services/resumenService'
 import type { Tratamiento }   from '@/types/tratamiento'
 import { useTipoTratamientoMeta } from '@/composables/useTipoTratamientoMeta'
 
+const { show: toast }   = useToast()
 const parcelasStore     = useParcelasStore()
 const tratamientosStore = useTratamientosStore()
 const auth              = useAuthStore()
@@ -20,20 +24,36 @@ const loading         = ref(true)
 const loadingParcela  = ref(false)
 const anioSel         = ref<string>('')
 
-onMounted(async () => {
-  await Promise.all([
-    parcelasStore.fetchAll(),
-    tratamientosStore.fetchAll(),
-  ])
-  general.value = await resumenService.general()
-  loading.value = false
-})
+const fallo = ref(false)
+
+async function cargar() {
+  loading.value = true
+  fallo.value   = false
+  try {
+    await Promise.all([parcelasStore.fetchAll(), tratamientosStore.fetchAll()])
+    general.value = await resumenService.general()
+    // Los stores no lanzan: recogen su error
+    fallo.value = !!(parcelasStore.error || tratamientosStore.error)
+  } catch {
+    fallo.value = true
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(cargar)
 
 async function cargarResumenParcela() {
   if (!parcelaSelected.value) { resumenParcela.value = null; return }
   loadingParcela.value = true
-  resumenParcela.value = await resumenService.porParcela(Number(parcelaSelected.value))
-  loadingParcela.value = false
+  try {
+    resumenParcela.value = await resumenService.porParcela(Number(parcelaSelected.value))
+  } catch {
+    resumenParcela.value = null
+    toast('No se pudo cargar el resumen de la parcela', 'error')
+  } finally {
+    loadingParcela.value = false
+  }
 }
 
 // ── Hero computed ────────────────────────────────────────────────────────────
@@ -185,6 +205,8 @@ const hayInformes = computed(() => lista.value.length > 0)
       </div>
     </div>
 
+    <ErrorCarga v-if="fallo" class="mb-6" @reintentar="cargar" />
+
     <!-- ── Skeleton stat cards ──────────────────────────────────────── -->
     <div v-if="loading" class="grid grid-cols-2 gap-3 mb-6">
       <div v-for="i in 4" :key="i"
@@ -299,16 +321,9 @@ const hayInformes = computed(() => lista.value.length > 0)
             <div class="w-1 h-5 rounded-full bg-primary"></div>
             <h2 class="text-sm font-bold text-ink uppercase tracking-wide">Costes por parcela</h2>
           </div>
-          <select
-            v-model="parcelaSelected"
-            class="sm:ml-auto border border-border rounded-[var(--radius-input)] px-3 py-2
-                   text-sm text-ink bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30
-                   focus:border-primary transition-colors"
-            @change="cargarResumenParcela"
-          >
-            <option value="">Selecciona una parcela</option>
-            <option v-for="p in parcelasStore.parcelas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-          </select>
+          <AppSelect v-model="parcelaSelected" label="Parcela" class="sm:ml-auto w-full sm:w-60"
+            placeholder="Selecciona una parcela" :options="parcelasStore.parcelas.map(p => ({ value: p.id, label: p.nombre }))"
+            @change="cargarResumenParcela" />
         </div>
 
         <div v-if="loadingParcela" class="p-5 space-y-4">
@@ -388,14 +403,8 @@ const hayInformes = computed(() => lista.value.length > 0)
         </div>
         <label class="flex items-center gap-2 flex-shrink-0">
           <span class="text-[11px] font-medium text-ink-subtle">Año</span>
-          <select
-            v-model="anioSel"
-            class="px-3 py-1.5 text-sm border border-border-strong rounded-[var(--radius-input)]
-                   bg-surface text-ink focus:outline-none focus:border-primary focus:ring-0"
-          >
-            <option value="">Todos</option>
-            <option v-for="a in anios" :key="a" :value="a">{{ a }}</option>
-          </select>
+          <AppSelect v-model="anioSel" label="Año" class="w-32"
+            :options="[{ value: '', label: 'Todos' }, ...anios.map(a => ({ value: a, label: String(a) }))]" />
         </label>
       </div>
 

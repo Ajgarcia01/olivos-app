@@ -20,11 +20,16 @@ export interface Tratamiento {
   frecuencia: string | null
   proxima_fecha: string | null
   avisar_dia_antes: boolean
+  recurrente_id: number | null
+  fecha_prevista: string | null
   parcela?: Parcela
   created_at: string
 }
 
 export interface TratamientoForm {
+  recurrente_id?: number | null
+  fecha_prevista?: string | null
+  cada_dias?: number | null
   parcela_id: number | null
   tipo: string | null
   productos: Producto[]

@@ -16,7 +16,7 @@ class StoreProduccionRequest extends FormRequest
         return [
             'parcela_id'     => ['required', 'integer', 'exists:parcelas,id'],
             'campana'        => ['required', 'string', 'max:20'],
-            'kg'             => ['required', 'numeric', 'min:0'],
+            'kg'             => ['required', 'numeric', 'min:0', 'max:999999.99'],
             'fecha_recogida' => ['nullable', 'date'],
             'notas'          => ['nullable', 'string'],
         ];

@@ -23,6 +23,8 @@ class TratamientoResource extends JsonResource
             'frecuencia'           => $this->frecuencia,
             'proxima_fecha'        => $this->proxima_fecha?->toDateString(),
             'avisar_dia_antes'     => (bool) $this->avisar_dia_antes,
+            'recurrente_id'        => $this->recurrente_id,
+            'fecha_prevista'       => $this->fecha_prevista?->toDateString(),
             'parcela'              => new ParcelaResource($this->whenLoaded('parcela')),
             'created_at'           => $this->created_at->toDateString(),
         ];
